@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Runtime data and personal calibration outputs; keep the empty directories.
+assets/calibration/*
+!assets/calibration/.gitkeep
+data/calibration/*
+!data/calibration/.gitkeep
+data/videos/*
+!data/videos/.gitkeep
+data/trajectories/*
+!data/trajectories/.gitkeep
+data/ground_truth/*
+!data/ground_truth/.gitkeep
+data/results/*
+!data/results/.gitkeep
+logs/*
+!logs/.gitkeep

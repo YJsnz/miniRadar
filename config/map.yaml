@@ -1,0 +1,9 @@
+# 地图显示和坐标换算的初始配置；实际坐标标定保存在 homography.yaml。
+image: assets/maps/field.png
+width_m: 8.0
+height_m: 8.0
+grid_cells: [8, 8]
+pixels_per_meter: 100
+origin: bottom_left
+x_axis: right
+y_axis: up

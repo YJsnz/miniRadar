@@ -1,0 +1,18 @@
+# 27 赛季方案中的 YOLOv5 .pt 权重。尺寸为 [height, width]。
+# 这些参数是移植起点；新检测器实现后需用本项目工具实际验证。
+device: auto
+
+vehicle:
+  weights: assets/weights/vehicle/car.pt
+  format: yolov5_pt
+  input_size: [640, 640]
+  class_names: [car, armor, ignore, watcher, base]
+  target_classes: [car]
+
+armor:
+  weights: assets/weights/armor/armor.pt
+  format: yolov5_pt
+  roi_canvas_size: [640, 640]
+  input_size: [1280, 1280]
+  confidence_threshold: 0.4
+  class_names: [B1, B2, B3, B4, B5, B7, R1, R2, R3, R4, R5, R7]
