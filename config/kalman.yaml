@@ -1,0 +1,20 @@
+# 世界坐标卡尔曼滤波参数。
+# 状态为 [X, Y, Vx, Vy]，位置和速度单位分别为 m 与 m/s。
+# 以下数值是开发起点，必须通过轨迹和独立真值验证后调整。
+schema: miniradar.world_kalman.v1
+
+world:
+  sigma_accel_mps2: [2.0, 2.0]
+  sigma_measurement_m: [0.10, 0.10]
+  initial_position_std_m: 0.2
+  initial_velocity_std_mps: 2.0
+  gate_mahalanobis_sq: 9.21
+  max_predict_s: 0.5
+  min_dt_s: 1.0e-6
+  max_dt_s: 0.5
+  reset_after_gap_s: 0.5
+
+output:
+  keep_raw_measurement: true
+  publish_covariance: true
+  clamp_in_field: true

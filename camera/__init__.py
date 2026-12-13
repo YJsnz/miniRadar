@@ -9,6 +9,9 @@ from .industrial import (
     MindVisionSDKUnavailable,
     enumerate_mindvision_devices,
 )
+from .synthetic import SyntheticCamera, SyntheticCameraError, synthetic_frame
+from .video import VideoCamera, VideoCameraError
+from .webcam import USBCamera, WebcamCamera, WebcamCameraError
 
 __all__ = [
     "Camera",
@@ -18,5 +21,13 @@ __all__ = [
     "MindVisionCameraError",
     "MindVisionNoCamera",
     "MindVisionSDKUnavailable",
+    "SyntheticCamera",
+    "SyntheticCameraError",
+    "USBCamera",
+    "VideoCamera",
+    "VideoCameraError",
+    "WebcamCamera",
+    "WebcamCameraError",
     "enumerate_mindvision_devices",
+    "synthetic_frame",
 ]

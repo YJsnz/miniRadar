@@ -1,0 +1,37 @@
+# 相机内参模板。
+# 该文件目前未经过真实棋盘格标定，不能直接用于去畸变或定位。
+# 请使用 tool/camera_intrinsics.sh 完成采集和解算后再写入真实结果。
+schema: miniradar.camera_intrinsics.v1
+valid: false
+physical_validation_confirmed: false
+
+camera_mode: null
+camera_serial: null
+lens: null
+focus: null
+distortion_model: opencv_pinhole_5
+
+# OpenCV 图像尺寸顺序：[width, height]。
+image_size: null
+
+board:
+  # [columns, rows]，表示棋盘格横向和纵向内角点数。
+  inner_corners: null
+  square_size_mm: null
+
+# K、D、K_new 只能写入实际标定结果。D 使用
+# [k1, k2, p1, p2, k3]，不得以单位矩阵冒充已标定参数。
+K: null
+D: null
+K_new: null
+
+geometry_id: null
+rms_px: null
+reprojection_rms_px: null
+
+quality_check:
+  max_rms_px: 2.0
+  passed: false
+
+accepted_images: []
+rejected_images: []

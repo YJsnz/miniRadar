@@ -1,0 +1,38 @@
+# 多目标跟踪与身份管理参数。
+# 当前核心跟踪模块尚未接通，以下数值是开发起点，不是实机调参结果。
+schema: miniradar.tracker.v1
+
+min_hits: 3
+max_lost_s: 1.0
+min_iou: 0.2
+max_tracks: 64
+tentative_max_age_s: 0.5
+confirmed_max_age_s: 1.0
+
+association:
+  metric: iou
+  iou_gate: 0.2
+  max_cost: 0.8
+  allow_unmatched_detections: true
+  allow_unmatched_tracks: true
+
+box_kalman:
+  state: [cx, cy, w, h, vx, vy, vw, vh]
+  measurement: [cx, cy, w, h]
+  # 像素、像素/秒和像素/秒²；应根据实际分辨率和帧率调整。
+  sigma_accel_px_s2: 80.0
+  measurement_std_px: 3.0
+  initial_velocity_std_px_s: 80.0
+  min_width_px: 2.0
+  min_height_px: 2.0
+
+identity:
+  confirmation_hits: 3
+  switching_margin: 0.15
+  history_size: 30
+
+lifecycle:
+  tentative: tentative
+  confirmed: confirmed
+  lost: lost
+  deleted: deleted

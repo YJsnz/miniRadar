@@ -1,0 +1,35 @@
+# MiniRadar 主流程默认配置。
+# 默认使用确定性模拟输入，连接真实设备时修改 source 或通过命令行覆盖。
+schema: miniradar.system.v1
+
+source: synthetic
+headless: false
+record: true
+queue_size: 2
+max_frames: 0
+realtime: false
+
+configs:
+  camera: config/camera.yaml
+  detector: config/detector.yaml
+  map: config/map.yaml
+  camera_intrinsics: config/camera_intrinsics.yaml
+  homography: config/homography.yaml
+  tracker: config/tracker.yaml
+  kalman: config/kalman.yaml
+
+video:
+  path: null
+  loop: false
+  start_frame: 0
+
+output:
+  video_path: data/results/miniradar.mp4
+  trajectory_path: data/results/miniradar-trajectory.csv
+  metadata_path: data/results/miniradar-metadata.json
+  save_annotated_video: true
+
+runtime:
+  latest_frame_only: true
+  drop_stale_frames: true
+  log_level: INFO
