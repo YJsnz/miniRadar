@@ -25,15 +25,24 @@ class MindVisionNoCamera(MindVisionCameraError):
 
 def _load_sdk() -> Any:
     try:
-        sdk = importlib.import_module("mvsdk")
+        return importlib.import_module("mvsdk")
     except (ImportError, OSError) as error:
+        official_error = error
+
+    # 有些 Linux SDK 发布包只包含 libMVSDK.so 和 C 头文件，没有 Python
+    # 包装 mvsdk.py；这种情况下使用项目内的 ctypes 兼容层。
+    try:
+        from .mindvision_ctypes import create_sdk
+
+        return create_sdk()
+    except (ImportError, OSError, RuntimeError) as fallback_error:
         raise MindVisionSDKUnavailable(
-            "无法加载 MindVision mvsdk。请安装厂商 Linux SDK，并在 "
+            "无法加载 MindVision SDK。请安装厂商 Linux SDK，并在 "
             "~/.config/shark-radar/mindvision.env 中设置 MINDVISION_SDK_ROOT；"
             "工具启动脚本会查找 mvsdk.py 和 SDK 共享库。"
-            f" 导入详情：{error}"
-        ) from error
-    return sdk
+            f" 官方 Python 模块导入详情：{official_error}；"
+            f"libMVSDK.so 兼容层详情：{fallback_error}"
+        ) from fallback_error
 
 
 def _device_value(device: Any, method: str) -> Any:
@@ -109,6 +118,7 @@ class MindVisionCamera(Camera):
         self.handle: Any = None
         self.frame_buffer: Any = None
         self.is_mono = False
+        self.output_is_bgr = True
         self.device_info: dict[str, Any] = {}
         self._image_size: tuple[int, int] | None = None
 
@@ -160,13 +170,36 @@ class MindVisionCamera(Camera):
             capability = self.sdk.CameraGetCapability(self.handle)
             self.is_mono = bool(capability.sIspCapacity.bMonoSensor)
 
-            format_name = "CAMERA_MEDIA_TYPE_MONO8" if self.is_mono else "CAMERA_MEDIA_TYPE_BGR8"
-            output_format = getattr(self.sdk, format_name, None)
-            if output_format is None:
-                raise MindVisionCameraError(f"当前 mvsdk 缺少图像格式常量 {format_name}")
-            self._check_status(
-                self.sdk.CameraSetIspOutFormat(self.handle, output_format), "设置相机输出格式"
-            )
+            if self.is_mono:
+                output_format = getattr(self.sdk, "CAMERA_MEDIA_TYPE_MONO8", None)
+                if output_format is None:
+                    raise MindVisionCameraError(
+                        "当前 mvsdk 缺少图像格式常量 CAMERA_MEDIA_TYPE_MONO8"
+                    )
+                self._check_status(
+                    self.sdk.CameraSetIspOutFormat(self.handle, output_format),
+                    "设置相机输出格式",
+                )
+            else:
+                bgr_format = getattr(self.sdk, "CAMERA_MEDIA_TYPE_BGR8", None)
+                bgr_status = (
+                    self.sdk.CameraSetIspOutFormat(self.handle, bgr_format)
+                    if bgr_format is not None
+                    else -4
+                )
+                if getattr(bgr_status, "value", bgr_status) == 0:
+                    self.output_is_bgr = True
+                else:
+                    rgb_format = getattr(self.sdk, "CAMERA_MEDIA_TYPE_RGB8", None)
+                    if rgb_format is None:
+                        raise MindVisionCameraError(
+                            "当前 mvsdk 缺少图像格式常量 CAMERA_MEDIA_TYPE_RGB8"
+                        )
+                    self._check_status(
+                        self.sdk.CameraSetIspOutFormat(self.handle, rgb_format),
+                        "设置相机输出格式(RGB8)",
+                    )
+                    self.output_is_bgr = False
             self._check_status(self.sdk.CameraSetTriggerMode(self.handle, 0), "设置连续采集")
             self._check_status(self.sdk.CameraSetAeState(self.handle, 0), "关闭自动曝光")
             self._check_status(
@@ -217,7 +250,11 @@ class MindVisionCamera(Camera):
         metadata: dict[str, Any] = {
             "camera_mode": "mindvision",
             "device": dict(self.device_info),
-            "output_format": "BGR8",
+            "output_format": (
+                "MONO8"
+                if self.is_mono
+                else ("BGR8" if self.output_is_bgr else "RGB8")
+            ),
             "mono_sensor": self.is_mono,
             "image_size": list(self._image_size) if self._image_size else None,
         }
@@ -271,7 +308,10 @@ class MindVisionCamera(Camera):
             image = np.frombuffer(buffer_view, dtype=np.uint8, count=expected)
             if self.is_mono:
                 return cv2.cvtColor(image.reshape(height, width), cv2.COLOR_GRAY2BGR)
-            return image.reshape(height, width, 3).copy()
+            bgr_image = image.reshape(height, width, 3).copy()
+            if not self.output_is_bgr:
+                bgr_image = cv2.cvtColor(bgr_image, cv2.COLOR_RGB2BGR)
+            return bgr_image
         finally:
             self.sdk.CameraReleaseImageBuffer(self.handle, raw_data)
 
@@ -294,6 +334,7 @@ class MindVisionCamera(Camera):
             except Exception:
                 pass
             self.frame_buffer = None
+        self.output_is_bgr = True
         self._image_size = None
 
     def __enter__(self) -> MindVisionCamera:

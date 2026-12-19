@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
-import hashlib
 import json
 from pathlib import Path
 import sys
 
 import cv2
 
+from localization.calibration import compute_geometry_id, parse_intrinsics_mapping
 from tool.camera_intrinsics.capture import capture_session
 from tool.camera_intrinsics.chessboard import calibrate_images, collect_images
 from tool.common.paths import project_path, write_yaml_atomic
@@ -79,13 +79,14 @@ def main(argv: list[str] | None = None) -> int:
             "lens": result["capture_metadata"].get("lens"),
             "focus": result["capture_metadata"].get("focus"),
         }
-        profile_json = json.dumps(geometry_profile, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        result["geometry_id"] = hashlib.sha256(profile_json.encode("utf-8")).hexdigest()
+        result["geometry_id"] = compute_geometry_id(geometry_profile)
         result["quality_check"] = {
             "max_rms_px": args.max_rms_px,
             "passed": result["rms_px"] <= args.max_rms_px,
         }
         result["valid"] = result["quality_check"]["passed"]
+        # 复用核心内参校验，保证写入配置可被主流程直接加载。
+        parse_intrinsics_mapping(result, require_valid=False)
         output = write_yaml_atomic(project_path(args.output), result)
         report_path = output.with_suffix(".report.json")
         report_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -10,34 +10,22 @@ import sys
 import cv2
 import numpy as np
 
+from localization.calibration import load_intrinsics
+from localization.perspective import (
+    fit_homography,
+    project_points as project_homography_points,
+    validate_validation_points,
+)
 from tool.common.paths import load_yaml, project_path, write_yaml_atomic
 from tool.homography_test.gui import inspect_homography
 
 
 def fit_matrix(correspondences: list[dict], ransac_threshold_m: float) -> tuple[np.ndarray, list[int]]:
-    if len(correspondences) < 4:
-        raise ValueError("拟合单应矩阵至少需要 4 组对应点")
-    image_points = np.asarray([item["image_px"] for item in correspondences], dtype=np.float64)
-    world_points = np.asarray([item["world_xy_m"] for item in correspondences], dtype=np.float64)
-    if image_points.shape != world_points.shape or image_points.shape[1] != 2:
-        raise ValueError("对应点须使用 [u,v] 像素和 [X,Y] 米两列坐标")
-    if not np.isfinite(image_points).all() or not np.isfinite(world_points).all():
-        raise ValueError("对应点不能包含非有限坐标")
-    method = 0 if len(correspondences) == 4 else cv2.RANSAC
-    matrix, mask = cv2.findHomography(image_points, world_points, method, ransac_threshold_m)
-    if matrix is None or matrix.shape != (3, 3) or not np.isfinite(matrix).all():
-        raise ValueError("对应点退化，无法求出有限的 3×3 单应矩阵")
-    if np.linalg.matrix_rank(matrix) < 3:
-        raise ValueError("拟合得到的单应矩阵不可逆")
-    inliers = np.flatnonzero(mask.reshape(-1)).tolist() if mask is not None else list(range(len(correspondences)))
-    if len(inliers) < 4:
-        raise ValueError("RANSAC 内点少于 4 组，拟合结果无效")
-    return matrix, inliers
+    return fit_homography(correspondences, ransac_threshold_m)
 
 
 def project(matrix: np.ndarray, image_points: list[list[float]]) -> np.ndarray:
-    points = np.asarray(image_points, dtype=np.float64).reshape(-1, 1, 2)
-    return cv2.perspectiveTransform(points, matrix).reshape(-1, 2)
+    return project_homography_points(matrix, image_points)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,10 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             raise ValueError("单应性配置必须是 YAML 映射")
         geometry_id = values.get("geometry_id")
         if args.intrinsics:
-            intrinsics = load_yaml(args.intrinsics)
-            if not isinstance(intrinsics, dict) or intrinsics.get("valid") is not True:
-                raise ValueError("指定的内参 YAML 无效或尚未标定")
-            intrinsics_id = intrinsics.get("geometry_id")
+            intrinsics = load_intrinsics(args.intrinsics, require_valid=True)
+            intrinsics_id = intrinsics.geometry_id
             if geometry_id and geometry_id != intrinsics_id:
                 raise ValueError("单应性对应点与相机内参 geometry_id 不一致")
             geometry_id = intrinsics_id
@@ -76,29 +62,20 @@ def main(argv: list[str] | None = None) -> int:
         matrix, inliers = fit_matrix(correspondences, args.ransac_threshold_m)
         validation = []
         independent_points = list(values.get("validation_points", []))
-        independent_points.extend({"image_px": [row[0], row[1]], "world_xy_m": [row[2], row[3]]}
-                                  for row in args.point or [])
+        independent_points.extend(
+            {
+                "image_px": [row[0], row[1]],
+                "world_xy_m": [row[2], row[3]],
+            }
+            for row in args.point or []
+        )
+        map_size = values.get("map_size", [8.0, 8.0])
         if independent_points:
-            pixel_points = [[float(v) for v in item["image_px"]] for item in independent_points]
-            world_points = [[float(v) for v in item["world_xy_m"]] for item in independent_points]
-            if not np.isfinite(pixel_points).all() or not np.isfinite(world_points).all():
-                raise ValueError("验证点不能包含非有限坐标")
-            predicted = project(matrix, pixel_points)
-            map_size = values.get("map_size")
-            for pixel, reference, estimate in zip(pixel_points, world_points, predicted):
-                error = float(np.linalg.norm(estimate - np.asarray(reference)))
-                in_bounds = (
-                    isinstance(map_size, list) and len(map_size) == 2
-                    and 0 <= estimate[0] <= float(map_size[0])
-                    and 0 <= estimate[1] <= float(map_size[1])
-                )
-                validation.append({
-                    "image_px": pixel,
-                    "reference_xy_m": reference,
-                    "predicted_xy_m": estimate.tolist(),
-                    "error_m": error,
-                    "inside_map": bool(in_bounds) if map_size is not None else None,
-                })
+            validation = validate_validation_points(
+                matrix,
+                map_size,
+                independent_points,
+            )
         errors = [point["error_m"] for point in validation]
         report = {
             "created_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -115,7 +92,12 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError("--max-error-m 必须大于 0")
             report["max_error_limit_m"] = args.max_error_m
             report["within_limit"] = bool(errors) and max(errors) <= args.max_error_m
-        confirmed = args.confirm and bool(errors)
+        within_limit = (
+            None
+            if args.max_error_m is None
+            else bool(errors) and max(errors) <= args.max_error_m
+        )
+        confirmed = args.confirm and bool(errors) and within_limit is not False
         result = dict(values)
         result.update({
             "valid": confirmed,
@@ -124,8 +106,6 @@ def main(argv: list[str] | None = None) -> int:
             "geometry_id": geometry_id,
             "validation_confirmed": confirmed,
         })
-        if args.max_error_m is not None and report.get("within_limit") is False:
-            result["valid"] = False
         output = write_yaml_atomic(args.output, result)
         report_path = project_path(args.report)
         report_path.parent.mkdir(parents=True, exist_ok=True)

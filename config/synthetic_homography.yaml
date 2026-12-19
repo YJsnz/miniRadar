@@ -1,0 +1,30 @@
+# 仅供确定性模拟链路使用的显式模拟单应性。
+# 图像 1280×720 线性映射到 8 m × 8 m：X = u/160，Y = 8 - v/90。
+schema: miniradar.homography.v1
+valid: true
+simulated: true
+validation_confirmed: true
+geometry_id: simulated-geometry-1280x720-v1
+
+transform: image_px_to_world_m
+image_size: [1280, 720]
+map_size: [8.0, 8.0]
+
+# 对应点仅用于模拟核对，不代表实地测量。
+correspondences: []
+validation_points:
+  - image_px: [0, 0]
+    world_xy_m: [0.0, 8.0]
+  - image_px: [1280, 0]
+    world_xy_m: [8.0, 8.0]
+  - image_px: [0, 720]
+    world_xy_m: [0.0, 0.0]
+  - image_px: [1280, 720]
+    world_xy_m: [8.0, 0.0]
+  - image_px: [640, 360]
+    world_xy_m: [4.0, 4.0]
+
+H:
+  - [0.00625, 0.0, 0.0]
+  - [0.0, -0.011111111111111112, 8.0]
+  - [0.0, 0.0, 1.0]

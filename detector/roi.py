@@ -54,6 +54,8 @@ def clip_bbox(bbox: Sequence[float], width: int, height: int) -> Box:
     if width <= 0 or height <= 0:
         raise ValueError("width 和 height 必须大于 0")
     x1, y1, x2, y2 = validate_box(bbox)
+    if x2 <= 0.0 or y2 <= 0.0 or x1 >= float(width) or y1 >= float(height):
+        raise ValueError(f"bbox_xyxy 裁剪后为空：{tuple(bbox)}")
     clipped = (
         min(max(x1, 0.0), float(width - 1)),
         min(max(y1, 0.0), float(height - 1)),

@@ -5,6 +5,11 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from localization.perspective import (
+    HomographyError,
+    fit_homography,
+    project_points,
+)
 from tool.map_point_selector.image_canvas import screen_to_image, zoom_transform
 from tool.map_point_selector.map_canvas import map_pixel_to_world, world_to_map_pixel
 from tool.map_point_selector.point_manager import PointManager
@@ -82,10 +87,33 @@ class PointSelector:
             px, py = self.points.pending_image
             sx, sy = round(self.left.offset_x + px * self.left.scale), round(self.left.offset_y + py * self.left.scale)
             cv2.drawMarker(left, (sx, sy), (0, 230, 255), cv2.MARKER_CROSS, 18, 2)
+        fit_text = "Fit preview: >= 4 points"
+        if len(self.points.pairs) >= 4:
+            try:
+                matrix, inliers = fit_homography(self.points.pairs)
+                image_points = [pair["image_px"] for pair in self.points.pairs]
+                world_points = [pair["world_xy_m"] for pair in self.points.pairs]
+                predicted = project_points(matrix, image_points)
+                errors = [
+                    float(
+                        np.linalg.norm(
+                            predicted[index] - np.asarray(world_points[index])
+                        )
+                    )
+                    for index in inliers
+                ]
+                fit_text = (
+                    f"Preview H: {len(inliers)}/{len(self.points.pairs)} inliers | "
+                    f"mean inlier err {np.mean(errors):.4f} m"
+                )
+            except HomographyError as error:
+                fit_text = f"Preview H failed: {error}"
         cv2.putText(left, "IMAGE PIXELS", (16, 25), cv2.FONT_HERSHEY_SIMPLEX, 0.7,
                     (230, 240, 245), 2, cv2.LINE_AA)
         cv2.putText(right, "WORLD METERS (origin bottom-left)", (16, 25), cv2.FONT_HERSHEY_SIMPLEX,
                     0.6, (230, 240, 245), 2, cv2.LINE_AA)
+        cv2.putText(left, fit_text, (16, 50), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (190, 220, 240), 1, cv2.LINE_AA)
         canvas = np.hstack((left, right))
         cv2.rectangle(canvas, (0, self.panel_height - 30), (canvas.shape[1], self.panel_height), (24, 30, 36), -1)
         text = "Left-click image, then map | Wheel: zoom | Right-drag: pan | Z: undo | R: reset | S/Q: save and quit"

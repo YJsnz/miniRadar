@@ -18,6 +18,15 @@ configs:
   tracker: config/tracker.yaml
   kalman: config/kalman.yaml
 
+# 模拟链路使用独立的显式模拟几何文件，不覆盖真实标定文件。
+simulation:
+  camera_intrinsics: config/synthetic_camera_intrinsics.yaml
+  homography: config/synthetic_homography.yaml
+
+# 落地点默认取车辆框底边中心，可配置像素偏移；偏移属于近似并需记录误差。
+localization:
+  ground_point_offset_px: [0.0, 0.0]
+
 video:
   path: null
   loop: false

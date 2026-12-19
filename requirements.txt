@@ -1,0 +1,21 @@
+# MiniRadar Python 依赖
+
+# 基础
+numpy>=1.24
+opencv-python>=4.8
+PyYAML>=6.0
+
+# 跟踪与离线评估
+scipy>=1.10
+matplotlib>=3.7
+
+# 真实 YOLOv5 权重推理（CPU/GPU 版本按环境选择）
+torch>=2.0
+torchvision>=0.15
+ultralytics>=8.0
+
+# 开发与测试
+pytest>=7.0
+
+# 可选 Qt 界面绑定（当前工具默认使用 OpenCV HighGUI）
+# PySide6>=6.5

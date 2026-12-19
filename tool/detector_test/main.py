@@ -33,24 +33,31 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _load_detector(args):
-    if not args.vehicle_model or not args.armor_model:
-        raise ValueError("执行双层检测需同时提供 --vehicle-model 和 --armor-model")
     for path in (args.vehicle_model, args.armor_model):
+        if path is None:
+            continue
         if not project_path(path).is_file():
             raise ValueError(f"模型文件不存在：{path}")
     try:
         from detector.detector import Detector
     except (ImportError, AttributeError) as error:
-        raise RuntimeError(
-            "detector/detector.py 目前是项目主体空骨架；模型路径已检查，"
-            "待核心 Detector 接口由新生实现后即可在此工具调用。"
-        ) from error
-    factory = getattr(Detector, "from_files", None)
-    if not callable(factory):
-        raise RuntimeError("Detector 需提供 from_files(vehicle_model, armor_model, config, device) 工具接口")
-    return factory(
-        project_path(args.vehicle_model), project_path(args.armor_model),
-        project_path(args.config), args.device,
+        raise RuntimeError(f"无法导入 Detector：{error}") from error
+    config_path = project_path(args.config)
+    if not config_path.is_file():
+        raise ValueError(f"检测器配置不存在：{config_path}")
+    return Detector.from_config(
+        config_path,
+        device=args.device,
+        vehicle_model=(
+            project_path(args.vehicle_model)
+            if args.vehicle_model is not None
+            else None
+        ),
+        armor_model=(
+            project_path(args.armor_model)
+            if args.armor_model is not None
+            else None
+        ),
     )
 
 
@@ -64,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             detector = _load_detector(args)
         except (OSError, ValueError, RuntimeError) as error:
-            print(f"检测器尚未就绪：{error}", file=sys.stderr)
+            print(f"检测器加载失败：{error}", file=sys.stderr)
             return 2
 
     frame_count = 0

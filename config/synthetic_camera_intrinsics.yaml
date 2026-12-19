@@ -1,0 +1,39 @@
+# 仅供确定性模拟链路使用的显式模拟内参。
+# 该文件不代表真实相机标定结果，不得用于真实相机或实机精度结论。
+schema: miniradar.camera_intrinsics.v1
+valid: true
+simulated: true
+physical_validation_confirmed: false
+
+camera_mode: synthetic
+camera_serial: null
+lens: synthetic
+focus: synthetic
+distortion_model: opencv_pinhole_5
+
+image_size: [1280, 720]
+
+board:
+  inner_corners: null
+  square_size_mm: null
+
+K:
+  - [1.0, 0.0, 0.0]
+  - [0.0, 1.0, 0.0]
+  - [0.0, 0.0, 1.0]
+D: [0.0, 0.0, 0.0, 0.0, 0.0]
+K_new:
+  - [1.0, 0.0, 0.0]
+  - [0.0, 1.0, 0.0]
+  - [0.0, 0.0, 1.0]
+
+geometry_id: simulated-geometry-1280x720-v1
+rms_px: 0.0
+reprojection_rms_px: 0.0
+
+quality_check:
+  max_rms_px: 0.0
+  passed: true
+
+accepted_images: []
+rejected_images: []

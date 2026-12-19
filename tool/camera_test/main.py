@@ -10,8 +10,9 @@ import time
 import cv2
 
 from camera import MindVisionCameraError, enumerate_mindvision_devices
+from core.config import CameraConfig
 from tool.common.media import camera_source
-from tool.common.paths import project_path, write_yaml_atomic
+from tool.common.paths import load_yaml, project_path, write_yaml_atomic
 from tool.camera_test.gui import show_frame
 
 
@@ -47,12 +48,36 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.save_config:
         target = project_path(args.save_config)
-        write_yaml_atomic(target, {
-            "source": "mindvision" if args.source == "mindvision" else "synthetic",
-            "serial": args.serial,
-            "exposure_us": args.exposure_us,
-            "timeout_ms": args.timeout_ms,
-        })
+        document: dict = {}
+        if target.is_file():
+            loaded = load_yaml(target)
+            if not isinstance(loaded, dict):
+                raise ValueError(f"现有相机配置顶层必须是映射：{target}")
+            document = dict(loaded)
+        document.setdefault("schema", "miniradar.camera.v1")
+        document["source"] = (
+            "mindvision" if args.source == "mindvision" else "synthetic"
+        )
+        document["serial"] = args.serial
+        document["timeout_ms"] = args.timeout_ms
+        # 旧版工具曾写顶层 exposure_us；主配置不允许该字段，迁移到 mindvision 段。
+        document.pop("exposure_us", None)
+        mindvision = (
+            dict(document["mindvision"])
+            if isinstance(document.get("mindvision"), dict)
+            else {}
+        )
+        mindvision.update(
+            {
+                "exposure_us": args.exposure_us,
+                "device_serial": args.serial,
+                "timeout_ms": args.timeout_ms,
+            }
+        )
+        mindvision.setdefault("require_single", True)
+        document["mindvision"] = mindvision
+        CameraConfig.from_mapping(document)
+        target = write_yaml_atomic(target, document)
         print(f"相机参数已写入：{target}")
 
     count = 0

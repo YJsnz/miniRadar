@@ -46,8 +46,11 @@ def main(argv: list[str] | None = None) -> int:
             print("至少需要 4 组图像/地面对应点；本次不写入标定文件。", file=sys.stderr)
             return 1
         output = write_yaml_atomic(args.output, {
+            "schema": "miniradar.homography.v1",
             "valid": False,
+            "validation_confirmed": False,
             "geometry_id": args.geometry_id or None,
+            "transform": "image_px_to_world_m",
             "image_size": [image.shape[1], image.shape[0]],
             "map_size": [args.width_m, args.height_m],
             "origin": "bottom_left",

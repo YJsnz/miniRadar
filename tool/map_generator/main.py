@@ -57,14 +57,22 @@ def main(argv: list[str] | None = None) -> int:
         if not cv2.imwrite(str(output), image):
             raise OSError(f"无法写入地图图片：{output}")
         if args.write_config:
+            grid_cells = [
+                max(1, int(round(args.width_m / args.grid_m))),
+                max(1, int(round(args.height_m / args.grid_m))),
+            ]
             config = write_yaml_atomic("config/map.yaml", {
+                "schema": "miniradar.map.v1",
+                "image": str(output.relative_to(project_path(".")))
+                if output.is_relative_to(project_path(".")) else str(output),
                 "width_m": args.width_m,
                 "height_m": args.height_m,
+                "grid_cells": grid_cells,
                 "pixels_per_meter": args.pixels_per_meter,
                 "grid_m": args.grid_m,
                 "origin": "bottom_left",
-                "map_image": str(output.relative_to(project_path(".")))
-                if output.is_relative_to(project_path(".")) else str(output),
+                "x_axis": "right",
+                "y_axis": "up",
             })
             print(f"地图参数已保存：{config}")
         print(f"地图已生成：{output}（{image.shape[1]}×{image.shape[0]} px）")

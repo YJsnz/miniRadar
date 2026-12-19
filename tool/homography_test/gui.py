@@ -3,6 +3,8 @@
 import cv2
 import numpy as np
 
+from localization.perspective import HomographyError, project_points
+
 
 def inspect_homography(image: np.ndarray, matrix: np.ndarray) -> None:
     window = "Homography Test - click ground points, Q to exit"
@@ -11,8 +13,11 @@ def inspect_homography(image: np.ndarray, matrix: np.ndarray) -> None:
     def on_mouse(event, x, y, flags, param):
         if event != cv2.EVENT_LBUTTONDOWN:
             return
-        point = np.asarray([[[x, y]]], dtype=np.float64)
-        world = cv2.perspectiveTransform(point, matrix)[0, 0]
+        try:
+            world = project_points(matrix, [(x, y)])[0]
+        except HomographyError as error:
+            print(f"pixel=({x}, {y}) -> 投影失败：{error}")
+            return
         print(f"pixel=({x}, {y}) -> world=({world[0]:.4f}, {world[1]:.4f}) m")
         cv2.circle(display, (x, y), 5, (0, 0, 255), -1)
         cv2.putText(display, f"{world[0]:.2f}, {world[1]:.2f} m", (x + 8, y - 8),
