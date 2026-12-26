@@ -1,7 +1,13 @@
 """车辆与装甲板双层检测。"""
 
 from .armor import ArmorDetection, ArmorDetector, ArmorDetectorError
-from .detector import DetectionResult, Detector, DetectorError, draw_detections
+from .detector import (
+    DetectionResult,
+    Detector,
+    DetectorError,
+    VehicleOnlyDetector,
+    draw_detections,
+)
 from .roi import (
     Box,
     LetterboxTransform,
@@ -38,6 +44,7 @@ __all__ = [
     "VehicleDetection",
     "VehicleDetector",
     "VehicleDetectorError",
+    "VehicleOnlyDetector",
     "VehicleRoi",
     "YOLOv5Detector",
     "box_iou",

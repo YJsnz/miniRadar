@@ -17,8 +17,10 @@ from localization.coordinate import (
 )
 from localization.ground_point import GroundPointError, extract_ground_point
 from localization.perspective import (
+    FOUR_POINT_CALIBRATION_METHOD,
     Homography,
     HomographyError,
+    build_field_four_point_homography,
     fit_homography,
     inverse_homography,
     project_points,
@@ -144,6 +146,72 @@ class LocalizationTests(unittest.TestCase):
         )
         with self.assertRaises(HomographyError):
             homography.check_intrinsics(intrinsics)
+
+    def test_field_four_point_homography_is_explicit_and_usable(self) -> None:
+        intrinsics = load_intrinsics("config/camera_intrinsics.yaml")
+        correspondences = [
+            {"image_px": [100.0, 100.0], "world_xy_m": [0.5, 0.5]},
+            {"image_px": [1180.0, 100.0], "world_xy_m": [7.5, 0.5]},
+            {"image_px": [1180.0, 900.0], "world_xy_m": [7.5, 7.5]},
+            {"image_px": [100.0, 900.0], "world_xy_m": [0.5, 7.5]},
+        ]
+        homography, mapping = build_field_four_point_homography(
+            correspondences,
+            geometry_id=intrinsics.geometry_id or "",
+            image_size=intrinsics.image_size or (1280, 1024),
+            map_size=(8.0, 8.0),
+        )
+        self.assertTrue(homography.valid)
+        self.assertFalse(homography.validation_confirmed)
+        self.assertEqual(
+            homography.calibration_method,
+            FOUR_POINT_CALIBRATION_METHOD,
+        )
+        homography.check_intrinsics(intrinsics)
+        self.assertEqual(len(mapping["correspondences"]), 4)
+        self.assertLess(mapping["fit_residual_max_m"], 1e-6)
+        world_x, world_y = homography.project_image_to_world((640.0, 500.0))
+        self.assertTrue(0.0 < world_x < 8.0)
+        self.assertTrue(0.0 < world_y < 8.0)
+
+        with self.assertRaises(HomographyError):
+            Homography.from_mapping(
+                {
+                    "valid": True,
+                    "validation_confirmed": False,
+                    "geometry_id": intrinsics.geometry_id,
+                    "image_size": [1280, 1024],
+                    "map_size": [8.0, 8.0],
+                    "H": homography.matrix.tolist(),
+                },
+                require_valid=True,
+            )
+
+    def test_field_four_point_homography_rejects_degenerate_or_out_of_bounds(self) -> None:
+        intrinsics = load_intrinsics("config/camera_intrinsics.yaml")
+        args = {
+            "geometry_id": intrinsics.geometry_id or "",
+            "image_size": (1280, 1024),
+            "map_size": (8.0, 8.0),
+        }
+        collinear = [
+            {"image_px": [100.0, 100.0], "world_xy_m": [1.0, 1.0]},
+            {"image_px": [400.0, 100.0], "world_xy_m": [2.0, 2.0]},
+            {"image_px": [700.0, 100.0], "world_xy_m": [3.0, 3.0]},
+            {"image_px": [900.0, 500.0], "world_xy_m": [5.0, 5.0]},
+        ]
+        with self.assertRaises(HomographyError):
+            build_field_four_point_homography(collinear, **args)
+        with self.assertRaises(HomographyError):
+            build_field_four_point_homography(collinear[:3], **args)
+        outside = [
+            {"image_px": [100.0, 100.0], "world_xy_m": [-0.1, 0.5]},
+            {"image_px": [1180.0, 100.0], "world_xy_m": [7.5, 0.5]},
+            {"image_px": [1180.0, 900.0], "world_xy_m": [7.5, 7.5]},
+            {"image_px": [100.0, 900.0], "world_xy_m": [0.5, 7.5]},
+        ]
+        with self.assertRaises(HomographyError):
+            build_field_four_point_homography(outside, **args)
 
     def test_synthetic_homography_mapping_and_validation(self) -> None:
         intrinsics = load_intrinsics("config/synthetic_camera_intrinsics.yaml")

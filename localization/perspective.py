@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import math
 from pathlib import Path
 from typing import Any, Mapping, Sequence
@@ -13,6 +14,9 @@ import numpy as np
 from core.config import load_yaml_mapping
 from core.types import Point2D
 from .calibration import CameraIntrinsics
+
+
+FOUR_POINT_CALIBRATION_METHOD = "field_four_point"
 
 
 class HomographyError(ValueError):
@@ -144,6 +148,144 @@ def project_world_to_image(matrix: np.ndarray, points: Sequence[Any]) -> np.ndar
     return project_points(inverse_homography(matrix), points)
 
 
+def _validate_image_size(value: Sequence[Any]) -> tuple[int, int]:
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, (str, bytes))
+        or len(value) != 2
+        or any(
+            isinstance(item, bool) or not isinstance(item, int) or item <= 0
+            for item in value
+        )
+    ):
+        raise HomographyError("image_size 必须是 [宽, 高] 两个正整数")
+    return int(value[0]), int(value[1])
+
+
+def _validate_map_size(value: Sequence[Any]) -> tuple[float, float]:
+    if (
+        not isinstance(value, Sequence)
+        or isinstance(value, (str, bytes))
+        or len(value) != 2
+    ):
+        raise HomographyError("map_size 必须是 [宽, 高]")
+    width_m = _finite_number(value[0], "map_size[0]")
+    height_m = _finite_number(value[1], "map_size[1]")
+    if width_m <= 0.0 or height_m <= 0.0:
+        raise HomographyError("map_size 必须为正")
+    return width_m, height_m
+
+
+def _triangle_area(a: Sequence[float], b: Sequence[float], c: Sequence[float]) -> float:
+    return abs(
+        (float(b[0]) - float(a[0])) * (float(c[1]) - float(a[1]))
+        - (float(b[1]) - float(a[1])) * (float(c[0]) - float(a[0]))
+    ) * 0.5
+
+
+def _reject_near_collinear_points(
+    points: Sequence[Sequence[float]],
+    *,
+    label: str,
+) -> None:
+    xs = [float(point[0]) for point in points]
+    ys = [float(point[1]) for point in points]
+    diagonal_sq = (max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2
+    threshold = max(1e-9, diagonal_sq * 1e-5)
+    for first in range(len(points)):
+        for second in range(first + 1, len(points)):
+            for third in range(second + 1, len(points)):
+                if _triangle_area(
+                    points[first], points[second], points[third]
+                ) <= threshold:
+                    raise HomographyError(
+                        f"{label}存在重复、共线或过于接近的点，"
+                        "请重新选择分散的四个点"
+                    )
+
+
+def build_field_four_point_homography(
+    correspondences: Sequence[Any],
+    *,
+    geometry_id: str,
+    image_size: Sequence[int],
+    map_size: Sequence[float],
+) -> tuple["Homography", dict[str, Any]]:
+    """由控制台选取的四组像素/世界点构建可即时使用的外参标定。
+
+    四组点没有冗余，因此该结果显式标记为 ``field_four_point``，不冒充独立验证。
+    """
+    if len(correspondences) != 4:
+        raise HomographyError("四点外参标定必须恰好提供 4 组对应点")
+    normalized_geometry_id = str(geometry_id or "").strip()
+    if not normalized_geometry_id:
+        raise HomographyError("四点外参标定缺少相机内参 geometry_id")
+    normalized_image_size = _validate_image_size(image_size)
+    normalized_map_size = _validate_map_size(map_size)
+    pairs = [_parse_pair(item) for item in correspondences]
+    image_points = [pair[0] for pair in pairs]
+    world_points = [pair[1] for pair in pairs]
+    width_px, height_px = normalized_image_size
+    width_m, height_m = normalized_map_size
+    tolerance_px = 1e-6
+    for u, v in image_points:
+        if not (
+            -tolerance_px <= u <= width_px + tolerance_px
+            and -tolerance_px <= v <= height_px + tolerance_px
+        ):
+            raise HomographyError("相机点超出当前画面范围")
+    tolerance_m = 1e-6
+    for x_m, y_m in world_points:
+        if not (
+            -tolerance_m <= x_m <= width_m + tolerance_m
+            and -tolerance_m <= y_m <= height_m + tolerance_m
+        ):
+            raise HomographyError("场地点超出地图范围")
+    _reject_near_collinear_points(image_points, label="相机画面四点")
+    _reject_near_collinear_points(world_points, label="场地地图四点")
+    normalized_pairs = [
+        {"image_px": image, "world_xy_m": world}
+        for image, world in pairs
+    ]
+    matrix, _ = fit_homography(normalized_pairs)
+    predicted_world = project_points(matrix, image_points)
+    projected_image = project_world_to_image(matrix, world_points)
+    world_errors = [
+        float(np.linalg.norm(estimate - np.asarray(reference, dtype=np.float64)))
+        for estimate, reference in zip(predicted_world, world_points)
+    ]
+    pixel_errors = [
+        float(np.linalg.norm(estimate - np.asarray(reference, dtype=np.float64)))
+        for estimate, reference in zip(projected_image, image_points)
+    ]
+    mapping: dict[str, Any] = {
+        "schema": "miniradar.homography.v1",
+        "valid": True,
+        "validation_confirmed": False,
+        "calibration_method": FOUR_POINT_CALIBRATION_METHOD,
+        "geometry_id": normalized_geometry_id,
+        "transform": "image_px_to_world_m",
+        "image_size": [width_px, height_px],
+        "map_size": [width_m, height_m],
+        "origin": "bottom_left",
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "correspondences": normalized_pairs,
+        "validation_points": [],
+        "H": matrix.tolist(),
+        "fit_residual_mean_m": float(np.mean(world_errors)),
+        "fit_residual_max_m": float(np.max(world_errors)),
+        "fit_residual_rms_px": float(np.sqrt(np.mean(np.square(pixel_errors)))),
+        "validation_mean_error_m": None,
+        "validation_max_error_m": None,
+        "note": (
+            "由雷达控制台四点外参标定生成；仅经过四点拟合，"
+            "无独立验证点，定位精度需另行复核。"
+        ),
+    }
+    homography = Homography.from_mapping(mapping, require_valid=True)
+    return homography, mapping
+
+
 def validate_validation_points(
     matrix: np.ndarray,
     map_size: Sequence[float],
@@ -197,6 +339,7 @@ class Homography:
     simulated: bool = False
     correspondences: tuple[Any, ...] = ()
     validation_points: tuple[Any, ...] = ()
+    calibration_method: str | None = None
     transform: str = "image_px_to_world_m"
     source_path: str | None = None
 
@@ -247,6 +390,9 @@ class Homography:
         valid = values.get("valid") is True
         validation_confirmed = values.get("validation_confirmed") is True
         simulated = bool(values.get("simulated", False))
+        calibration_method = values.get("calibration_method")
+        if calibration_method is not None:
+            calibration_method = str(calibration_method).strip() or None
         geometry_id = values.get("geometry_id")
         if geometry_id is not None:
             geometry_id = str(geometry_id).strip() or None
@@ -266,11 +412,15 @@ class Homography:
                 simulated=simulated,
                 correspondences=tuple(values.get("correspondences") or ()),
                 validation_points=tuple(values.get("validation_points") or ()),
+                calibration_method=calibration_method,
                 transform=transform,
                 source_path=source_str,
             )
 
-        if not validation_confirmed:
+        four_point_field_calibration = (
+            calibration_method == FOUR_POINT_CALIBRATION_METHOD
+        )
+        if not validation_confirmed and not four_point_field_calibration:
             raise HomographyError("valid 单应性配置必须经过独立验证并设置 validation_confirmed: true")
         if not geometry_id:
             raise HomographyError("有效的单应性配置必须提供 geometry_id")
@@ -284,10 +434,11 @@ class Homography:
             geometry_id=geometry_id,
             image_size=image_size,
             valid=True,
-            validation_confirmed=True,
+            validation_confirmed=validation_confirmed,
             simulated=simulated,
             correspondences=tuple(values.get("correspondences") or ()),
             validation_points=tuple(values.get("validation_points") or ()),
+            calibration_method=calibration_method,
             transform=transform,
             source_path=source_str,
         )
@@ -360,8 +511,10 @@ def load_homography(
 
 
 __all__ = [
+    "FOUR_POINT_CALIBRATION_METHOD",
     "Homography",
     "HomographyError",
+    "build_field_four_point_homography",
     "fit_homography",
     "inverse_homography",
     "load_homography",

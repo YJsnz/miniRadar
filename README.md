@@ -46,7 +46,7 @@ MiniRadar 是面向新生的视觉定位项目：从固定相机画面中检测�
 | `estimation/` | 4 维世界坐标卡尔曼、马氏距离门控、预测时限、长间隔重置和异常测量处理 |
 | `visualization/` | 相机叠加、俯视地图、速度箭头/历史轨迹、状态面板和可选 OpenCV 窗口 |
 | `evaluation/` | 轨迹 CSV/JSONL 记录、标注视频、定位/抖动/恢复/性能指标和离线报告 |
-| `config/` | 相机、模型、地图、内参、单应性、跟踪器和滤波参数模板；真实标定默认保持无效，另提供显式标记 `simulated: true` 的模拟几何文件 |
+| `config/` | 相机、模型、地图、内参、单应性、跟踪器和滤波参数；真实内参由标定工具/标定包导入，单应性模板默认无效，模拟链路另有显式标记 `simulated: true` 的几何文件 |
 | `assets/weights/`、`assets/maps/` | 两个 27 赛季模型权重和 8×8 地图底图 |
 | `tool/` | 12 个相机、标定、地图、检测、跟踪、滤波、录像、回放和评估工具 |
 | `tests/` | 单元与模拟集成测试，覆盖规范要求的几何、跟踪、卡尔曼、生命周期、配置、记录和工具链路 |
@@ -82,7 +82,7 @@ MiniRadar 是面向新生的视觉定位项目：从固定相机画面中检测�
 - 真实模型在场地画面上的检测/身份识别效果；
 - 实车运动下的定位精度、速度误差、遮挡恢复时间和 ID 切换指标。
 
-仓库中的真实配置 `config/camera_intrinsics.yaml` 和 `config/homography.yaml` 仍是 `valid: false` 模板；模拟链路使用独立的 `config/synthetic_camera_intrinsics.yaml` 与 `config/synthetic_homography.yaml`（显式标记 `simulated: true`），不会冒充或覆盖真实标定。真实视频/相机模式在缺少有效标定时会明确拒绝定位。
+当前 `config/camera_intrinsics.yaml` 已导入序列号 `048170110020` 的真实内参（`1280×1024`，RMS 约 `0.438 px`）；`config/homography.yaml` 仍为 `valid: false`，需要完成场地选点与独立验证后才能在地图上显示真实车辆坐标。模拟链路使用独立的 `config/synthetic_camera_intrinsics.yaml` 与 `config/synthetic_homography.yaml`（显式标记 `simulated: true`），不会冒充或覆盖真实标定。
 
 ## 快速运行
 
@@ -110,6 +110,43 @@ MiniRadar 是面向新生的视觉定位项目：从固定相机画面中检测�
 python -m unittest discover -s tests -p 'test_*.py' -v
 # 或在已安装 pytest 的环境：
 python -m pytest -q
+```
+
+## PyQt 雷达操作界面
+
+仓库提供 RoboMaster 赛场雷达操作台前端，布局为左侧场地地图 + 控制台、右侧真实相机画面 + 系统日志，四个区域均使用紫色边框，控制按钮为白底紫字圆角矩形。
+
+界面行为：
+
+- 左侧地图底图直接加载 `config/map.yaml` 指向的 `assets/maps/field.png`（仓库 8×8 场地地图）；
+- 右上接入 `config/camera.yaml` 中的真实相机（当前为 MindVision，序列号 `048170110020`）；相机打开失败时直接报错，不会自动切换到模拟输入；
+- 内参有效时先执行去畸变，再只加载 `config/detector.yaml` 的 `vehicle` 模型（`assets/weights/vehicle/car.pt`）并将类别过滤为 `car`；前端不加载 `armor.pt`，因此只显示车辆框和轨迹，不识别机器人编号；
+- 单应性 `config/homography.yaml` 有效时，在实际 8×8 地图上叠加车辆坐标 `(X, Y) m`、速度、预测状态、历史轨迹和原始测量；
+- 当前 `config/homography.yaml` 未标定时，只显示真实 8×8 地图底图和“H 未标定”提示，不伪造车辆世界坐标；
+- 左下控制台：开始运行、暂停/继续、结束、重置、四点外参标定、截图、保存日志；
+- 点击“四点外参标定”后会冻结当前真实相机画面并打开双视图窗口：在左侧相机画面点击地面参照点，再在右侧 8×8 m 地图点击对应位置，重复完成 4 组配对；支持滚轮缩放、右键拖动平移、撤销和清空。点击“保存并启用”会备份并写入 `config/homography.yaml`，同时立即热加载到正在运行的相机引擎；
+- 控制台四点标定会在配置中显式写入 `calibration_method: field_four_point`，并提示该误差只是四点拟合误差；它不是独立验证精度，正式验收仍建议额外选取未参与拟合的验证点复核；
+- 右下系统日志：记录相机连接、标定状态、检测/跟踪事件、暂停/继续和导出事件；
+- 截图与日志保存到 `data/results/`。
+
+安装依赖后启动：
+
+```bash
+python3 -m pip install -r requirements.txt
+./radar_ui.sh
+# 显式指定相机/曝光/输入源
+./radar_ui.sh --source industrial --serial 048170110020 --exposure-us 11000 --device cpu
+# 使用真实录像测试界面（不启用模拟相机）
+./radar_ui.sh --source video --video data/videos/field-test.mp4
+python3 radar_ui.py --fullscreen
+```
+
+可以直接在控制台完成四点外参标定并热加载，也可以继续使用 `map_point_selector` + `homography_test` 完成更多拟合点和独立验证。`config/homography.yaml` 未产生有效标定时，左侧地图只显示真实 8×8 底图，不伪造车辆世界坐标。
+
+如果需要在本机只安装界面相关依赖，可执行：
+
+```bash
+python3 -m pip install PyQt5==5.15.10 PyQt5-Qt5==5.15.2
 ```
 
 ## 工具

@@ -1,0 +1,35 @@
+{
+  "schema": "miniradar.camera_intrinsics.report.v1",
+  "source_schema": "shark.radar.camera_intrinsics.v1",
+  "source_archive": "MindVision-20261119-048170110020.zip",
+  "source_report": "data/calibration/intrinsics/source/report.json",
+  "camera_mode": "mindvision",
+  "camera_serial": "048170110020",
+  "image_size": [
+    1280,
+    1024
+  ],
+  "board": {
+    "inner_corners": [
+      11,
+      8
+    ],
+    "square_size_mm": 17.0
+  },
+  "geometry_id": "88c1a0fd22b4b6045769d048c80bd49a6888683176d2a919e467bdb073b58c69",
+  "valid": true,
+  "physical_validation_confirmed": false,
+  "rms_px": 0.43844706783343845,
+  "reprojection_rms_px": 0.43844706783343845,
+  "quality_check": {
+    "max_rms_px": 0.5,
+    "passed": true,
+    "note": "数值拟合通过；独立几何验收与物理去畸变检查仍需现场完成。"
+  },
+  "accepted_view_count": 40,
+  "excluded_image_count": 41,
+  "warnings": [
+    "未完整记录镜头与对焦信息",
+    "SDK 实际产品名为 MV-SUA133GC，与预期型号 MV-SUA133GC-T 不一致，请核对实物"
+  ]
+}

@@ -1,0 +1,26 @@
+# 相机图像像素坐标到 8 m × 8 m 世界坐标的单应性模板。
+# 尚未提供真实对应点，因此 H 故意为空且 valid 为 false。
+schema: miniradar.homography.v1
+valid: false
+geometry_id: null
+validation_confirmed: false
+
+transform: image_px_to_world_m
+# OpenCV 图像尺寸顺序：[width, height]。
+image_size: null
+# 场地范围顺序：[width_m, height_m]。
+map_size: [8.0, 8.0]
+
+# 每一项应写成：
+# - image_px: [u, v]
+#   world_xy_m: [X, Y]
+correspondences: []
+
+# 验证点必须独立于拟合点；可以用对象列表或
+# [u, v, X, Y] 形式的四元列表。
+validation_points: []
+
+H: null
+rms_px: null
+validation_mean_error_m: null
+validation_max_error_m: null

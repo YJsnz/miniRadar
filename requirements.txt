@@ -17,5 +17,7 @@ ultralytics>=8.0
 # 开发与测试
 pytest>=7.0
 
-# 可选 Qt 界面绑定（当前工具默认使用 OpenCV HighGUI）
-# PySide6>=6.5
+# PyQt 雷达操作界面（代码同时兼容 PySide6）
+# 固定 Qt 5.15.2，避免部分 Linux 环境下新 Qt 运行库的启动兼容问题。
+PyQt5==5.15.10
+PyQt5-Qt5==5.15.2

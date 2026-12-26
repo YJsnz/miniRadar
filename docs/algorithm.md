@@ -177,9 +177,9 @@ mean_error = mean(e_i)
 max_error = max(e_i)
 ```
 
-- 必须至少有一组独立验证点，且人工确认后 `homography.yaml` 才能标记 `valid: true`；不能仅凭拟合内点证明精度。
+- 标准验证流程必须至少有一组独立验证点，且人工确认后才能设置 `validation_confirmed: true`；不能仅凭拟合内点证明精度。雷达控制台的四点快速外参标定走独立的显式模式：配置必须带 `calibration_method: field_four_point` 且 `validation_confirmed: false`，加载器才允许其作为现场快速映射使用；该模式不宣称独立验证精度。
 
-实现位于 `localization/perspective.py` 与 `tool/homography_test`：`fit_homography`、`project_points`、`validate_validation_points` 和 `Homography` 类统一完成拟合、RANSAC 内点、分母/秩/有限性检查、独立验证误差和交互投影；主流程通过 `Homography.from_mapping`、`check_intrinsics` 强制校验 `valid`、`validation_confirmed` 与 `geometry_id`。
+实现位于 `localization/perspective.py`、雷达控制台与 `tool/homography_test`：`fit_homography`、`build_field_four_point_homography`、`project_points`、`validate_validation_points` 和 `Homography` 类统一完成拟合、RANSAC 内点、分母/秩/有限性检查、四点显式模式、独立验证误差和交互投影；主流程通过 `Homography.from_mapping`、`check_intrinsics` 强制校验 `valid`、验证状态/显式四点模式与 `geometry_id`。
 
 ## 6. 世界坐标状态估计
 

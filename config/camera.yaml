@@ -1,11 +1,7 @@
-# 相机输入配置。
-# source 可选：synthetic、video、webcam、mindvision。
-# 相机初始化失败时不会自动切换为模拟源。
 schema: miniradar.camera.v1
-source: synthetic
-
+source: mindvision
 device_index: 0
-serial: null
+serial: 048170110020
 width: 1280
 height: 720
 fps: 30.0
@@ -14,7 +10,6 @@ backend: null
 buffer_size: 1
 warmup_frames: 3
 timeout_ms: 1000
-
 synthetic:
   width: 1280
   height: 720
@@ -23,13 +18,11 @@ synthetic:
   start_frame: 0
   max_frames: null
   loop: false
-
 video:
   path: null
   loop: false
   start_frame: 0
   backend: null
-
 webcam:
   device_index: 0
   width: 1280
@@ -39,10 +32,8 @@ webcam:
   backend: null
   buffer_size: 1
   warmup_frames: 3
-
-# MV-SUA133GC-T / MindVision SDK。
 mindvision:
   exposure_us: 11000
-  device_serial: null
+  device_serial: 048170110020
   timeout_ms: 1000
   require_single: true

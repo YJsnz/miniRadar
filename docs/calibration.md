@@ -202,6 +202,17 @@ MiniRadar 需要两类几何标定：
 - `config/homography.yaml` 中保存 `image_size`、`map_size`、`correspondences`、`geometry_id` 等，初始 `valid: false`、`H: null`，表示只完成了选点，尚未拟合验证。
 - `--geometry-id` 留空会写入 `null`，容易遗漏几何绑定检查；建议始终显式传入内参 `geometry_id`。
 
+### 6.3 雷达控制台四点外参标定
+
+`./radar_ui.sh` 的左下控制台提供“四点外参标定”入口，适合现场快速完成图像到 8×8 m 地图的外参映射：
+
+1. 先点击“开始运行”，等待真实相机首帧、有效内参和匹配的画面分辨率就绪；“四点外参标定”按钮会自动启用。
+2. 点击“四点外参标定”，控制台冻结当前去畸变后的相机画面，并同时显示相机画面和 `assets/maps/field.png` 场地地图。
+3. 在左侧相机画面点击一个清晰的地面参照点，再在右侧地图点击它的对应位置，完成第 1 组配对；重复 4 次。支持滚轮缩放、右键拖动平移、撤销上一点和清空全部点。
+4. 第 4 组完成后会立即校验四点是否重复/共线或越界，并显示拟合残差；点击“保存并启用”后，会备份原文件并将结果原子写入 `config/homography.yaml`，同时热加载到当前运行引擎。
+
+输出文件会显式记录 `calibration_method: field_four_point`、`valid: true`、`validation_confirmed: false`、4 组 `correspondences`、`geometry_id`、`image_size`、`map_size`、`H` 和四点拟合残差。该模式不包含独立验证点，因此控制台显示的残差只能说明数值拟合成功，不能当作实地定位精度；需要严格验收时，应继续用未参与拟合的地面点运行 `homography_test` 复核。
+
 ## 7. 单应性拟合与独立验证
 
 ### 7.1 推荐命令
@@ -259,6 +270,7 @@ MiniRadar 需要两类几何标定：
 
 - 相机内参采集、解算、去畸变对照、地图生成、地图选点、单应性拟合与验证，以及 `localization/` 主体模块均已实现；主程序会自动加载配置，并在内参/单应性无效、尺寸不一致或 `geometry_id` 不匹配时拒绝定位。
 - `map_point_selector` 只保存对应点，固定写 `valid: false`，不会自动生成 `H`；必须再运行 `homography_test`。
+- 雷达控制台“四点外参标定”会直接用 4 组点拟合、保存并热加载 `H`；配置显式标记 `calibration_method: field_four_point` 和 `validation_confirmed: false`，加载器仅在存在该显式模式时放行，其他缺少独立验证的 `valid: true` 配置仍会被拒绝。
 - `homography_test` 会把带误差的验证结果写回 `validation_points` 并支持再次读取；为便于审计和复现，仍建议把拟合点与独立验证点分别归档，不只保留被写回后的结果文件。
 - 仓库里的 `config/camera_intrinsics.yaml`、`config/homography.yaml` 仍是未标定模板。真实内参、实地对应点、独立验证误差和实际精度必须由使用者现场采集；本仓库不提供也不虚构这些实测值。
 - 工具会在写入配置前保留 `.bak` 备份，但不会自动恢复备份；标定数据应纳入版本记录或单独归档。

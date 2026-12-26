@@ -1,4 +1,4 @@
-"""双层车辆/装甲板检测调度器。"""
+"""车辆与双层车辆/装甲板检测调度器。"""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ class DetectorError(RuntimeError):
 
 @dataclass
 class DetectionResult:
-    """一帧双层检测的完整结果。"""
+    """一帧检测的完整结果。"""
 
     frame_size: tuple[int, int]
     vehicles: list[VehicleDetection] = field(default_factory=list)
@@ -101,8 +101,112 @@ def _class_names(value: Any, name: str) -> list[str]:
     return names
 
 
+def _create_vehicle_detector(
+    values: Mapping[str, Any],
+    config_path: Path | None,
+    selected_device: str,
+    vehicle_model: str | Path | None = None,
+) -> VehicleDetector:
+    vehicle = _section(values, "vehicle")
+    model_format = str(vehicle.get("format", "yolov5_pt")).lower()
+    if model_format != "yolov5_pt":
+        raise DetectorError(
+            f"vehicle.format={model_format!r} 不受支持；"
+            "当前适配器要求 yolov5_pt"
+        )
+    weights = (
+        Path(vehicle_model).expanduser()
+        if vehicle_model is not None
+        else _resolve_path(vehicle.get("weights"), config_path, "vehicle.weights")
+    )
+    names = _class_names(vehicle.get("class_names"), "vehicle.class_names")
+    target_classes = vehicle.get("target_classes", ["car"])
+    if not isinstance(target_classes, Sequence) or isinstance(
+        target_classes, (str, bytes)
+    ):
+        raise DetectorError("vehicle.target_classes 必须是列表")
+    return VehicleDetector(
+        weights,
+        vehicle.get("input_size", [640, 640]),
+        names,
+        target_classes=target_classes,
+        confidence_threshold=float(vehicle.get("confidence_threshold", 0.25)),
+        iou_threshold=float(vehicle.get("iou_threshold", 0.45)),
+        max_detections=int(vehicle.get("max_detections", 100)),
+        device=selected_device,
+    )
+
+
+class VehicleOnlyDetector:
+    """单层车辆检测器：只加载 ``vehicle`` 模型，不加载装甲板模型。"""
+
+    detector_mode = "vehicle_only"
+
+    def __init__(
+        self,
+        vehicle_detector: VehicleDetector,
+        *,
+        max_vehicles: int = 20,
+    ) -> None:
+        if max_vehicles <= 0:
+            raise ValueError("max_vehicles 必须大于 0")
+        self.vehicle_detector = vehicle_detector
+        self.max_vehicles = int(max_vehicles)
+
+    @classmethod
+    def from_config(
+        cls,
+        config: Mapping[str, Any] | str | Path,
+        *,
+        device: str | None = None,
+        vehicle_model: str | Path | None = None,
+    ) -> "VehicleOnlyDetector":
+        values, config_path = _as_mapping(config)
+        selected_device = str(device or values.get("device") or "auto")
+        try:
+            vehicle_component = _create_vehicle_detector(
+                values,
+                config_path,
+                selected_device,
+                vehicle_model,
+            )
+        except (OSError, TypeError, ValueError, RuntimeError) as error:
+            raise DetectorError(f"初始化车辆检测器失败：{error}") from error
+        return cls(
+            vehicle_component,
+            max_vehicles=int(values.get("max_vehicles", 20)),
+        )
+
+    @property
+    def device_name(self) -> str:
+        return self.vehicle_detector.device_name
+
+    def detect(self, image: np.ndarray) -> DetectionResult:
+        validate_image(image)
+        started = time.perf_counter()
+        vehicles = self.vehicle_detector.detect(image)[: self.max_vehicles]
+        inference_ms = (time.perf_counter() - started) * 1000.0
+        height, width = image.shape[:2]
+        return DetectionResult(
+            frame_size=(width, height),
+            vehicles=vehicles,
+            inference_ms=inference_ms,
+            simulated=False,
+            metadata={
+                "mode": self.detector_mode,
+                "vehicle_device": self.vehicle_detector.device_name,
+            },
+        )
+
+    @staticmethod
+    def draw(image: np.ndarray, result: DetectionResult) -> np.ndarray:
+        return draw_detections(image, result)
+
+
 class Detector:
     """先检测车辆，再逐车裁剪 ROI 并执行装甲板检测。"""
+
+    detector_mode = "dual_stage"
 
     def __init__(
         self,
@@ -134,50 +238,30 @@ class Detector:
         armor_model: str | Path | None = None,
     ) -> Detector:
         values, config_path = _as_mapping(config)
-        vehicle = _section(values, "vehicle")
         armor = _section(values, "armor")
         selected_device = str(device or values.get("device") or "auto")
-        for section_name, section in (("vehicle", vehicle), ("armor", armor)):
-            model_format = str(section.get("format", "yolov5_pt")).lower()
-            if model_format != "yolov5_pt":
-                raise DetectorError(
-                    f"{section_name}.format={model_format!r} 不受支持；"
-                    "当前适配器要求 yolov5_pt"
-                )
-
-        vehicle_weights = (
-            Path(vehicle_model).expanduser()
-            if vehicle_model is not None
-            else _resolve_path(vehicle.get("weights"), config_path, "vehicle.weights")
-        )
+        armor_format = str(armor.get("format", "yolov5_pt")).lower()
+        if armor_format != "yolov5_pt":
+            raise DetectorError(
+                f"armor.format={armor_format!r} 不受支持；"
+                "当前适配器要求 yolov5_pt"
+            )
         armor_weights = (
             Path(armor_model).expanduser()
             if armor_model is not None
             else _resolve_path(armor.get("weights"), config_path, "armor.weights")
         )
-        vehicle_names = _class_names(vehicle.get("class_names"), "vehicle.class_names")
         armor_names = _class_names(armor.get("class_names"), "armor.class_names")
-        target_classes = vehicle.get("target_classes", ["car"])
-        if not isinstance(target_classes, Sequence) or isinstance(
-            target_classes, (str, bytes)
-        ):
-            raise DetectorError("vehicle.target_classes 必须是列表")
         roi_canvas = parse_image_size(
             armor.get("roi_canvas_size", [640, 640]),
             "armor.roi_canvas_size",
         )
         try:
-            vehicle_component = VehicleDetector(
-                vehicle_weights,
-                vehicle.get("input_size", [640, 640]),
-                vehicle_names,
-                target_classes=target_classes,
-                confidence_threshold=float(
-                    vehicle.get("confidence_threshold", 0.25)
-                ),
-                iou_threshold=float(vehicle.get("iou_threshold", 0.45)),
-                max_detections=int(vehicle.get("max_detections", 100)),
-                device=selected_device,
+            vehicle_component = _create_vehicle_detector(
+                values,
+                config_path,
+                selected_device,
+                vehicle_model,
             )
             armor_component = ArmorDetector(
                 armor_weights,
@@ -340,5 +424,6 @@ __all__ = [
     "DetectionResult",
     "Detector",
     "DetectorError",
+    "VehicleOnlyDetector",
     "draw_detections",
 ]
