@@ -21,6 +21,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--source", choices=("mindvision", "synthetic"), default="mindvision")
     parser.add_argument("--serial")
     parser.add_argument("--exposure-us", type=int, default=11000)
+    parser.add_argument("--gain", type=int, default=160, help="模拟增益，64～256")
     parser.add_argument("--output", help="视频路径；缺省写入 data/videos/时间戳.mp4")
     parser.add_argument("--fps", type=float, default=30.0, help="编码器标称帧率")
     parser.add_argument("--frames", type=int, default=0, help="录制帧数，0 表示按 q 或 Ctrl+C 结束")
@@ -41,7 +42,12 @@ def main(argv: list[str] | None = None) -> int:
     count = 0
     start = time.monotonic()
     try:
-        with camera_source(args.source, args.exposure_us, args.serial) as camera:
+        with camera_source(
+            args.source,
+            args.exposure_us,
+            args.serial,
+            analog_gain=args.gain if args.source == "mindvision" else None,
+        ) as camera:
             metadata = camera.get_metadata()
             with csv_path.open("w", newline="", encoding="utf-8") as stream:
                 rows = csv.writer(stream)

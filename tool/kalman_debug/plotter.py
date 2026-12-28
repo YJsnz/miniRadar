@@ -42,6 +42,17 @@ def render(records: list[dict], output: Path, q_sigma: float, r_sigma: float, p0
 
     for index, label in enumerate(("X", "Y")):
         error_plot.plot(time_s, raw[:, index] - truth[:, index], ".", alpha=0.45, label=f"raw {label} error")
+        if any(row.get("estimated_x_m" if index == 0 else "estimated_y_m") not in (None, "") for row in records):
+            estimate_error = np.asarray([
+                (
+                    float(row["estimated_x_m" if index == 0 else "estimated_y_m"])
+                    - truth[row_index, index]
+                )
+                if row.get("estimated_x_m" if index == 0 else "estimated_y_m") not in (None, "")
+                else np.nan
+                for row_index, row in enumerate(records)
+            ])
+            error_plot.plot(time_s, estimate_error, linewidth=1.5, label=f"estimated {label} error")
     error_plot.axhline(0, color="black", linewidth=0.8)
     error_plot.set(xlabel="Time (s)", ylabel="Error (m)", title="Measurement error")
     error_plot.grid(True, alpha=0.3)

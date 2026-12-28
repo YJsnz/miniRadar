@@ -1,0 +1,3 @@
+min_hits: 3
+max_lost_s: 1.0
+min_iou: 0.2

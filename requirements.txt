@@ -1,0 +1,34 @@
+# MiniRadar 完整开发环境（Python 3.10，Linux CPU wheel）
+# NVIDIA GPU 环境请使用 requirements-gpu.txt 与 install_gpu_env.sh。
+# 仅运行基础 headless 链路可执行 `pip install .`；完整安装：
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   python -m pip install -r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# [基础 base] 计算、视觉、配置加载
+numpy==2.2.6
+opencv-python==4.11.0.86
+scipy==1.15.3
+PyYAML==6.0.5
+setuptools==80.9.0
+
+# [推理 inference] YOLOv5 v7.0 权重加载与 CPU 推理
+pandas==2.3.3
+requests==2.34.2
+ipython==8.39.0
+seaborn==0.13.2
+psutil==7.2.2
+tqdm==4.70.2
+thop==0.1.1.post2209072238
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+
+# [GUI gui] 桌面界面与工具绘图
+PySide6==6.8.3
+pyqtgraph==0.14.0
+matplotlib==3.10.9
+pillow==12.3.0
+
+# [开发 dev] 自动化测试
+pytest==9.2.0

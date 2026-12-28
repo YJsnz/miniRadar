@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 
 from camera import MindVisionCameraError
+from evaluation import benchmark_file, write_report
 from tool.common.media import camera_source
 from tool.common.paths import project_path
 
@@ -21,6 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="固定输入采集/解码性能基准")
     parser.add_argument("--source", choices=("video", "mindvision", "synthetic"), default="video")
     parser.add_argument("--input", help="--source video 时的视频文件")
+    parser.add_argument("--records", help="轨迹 CSV/JSON/JSONL，执行离线定位与耗时评估")
     parser.add_argument("--serial", help="MindVision 相机序列号")
     parser.add_argument("--exposure-us", type=int, default=11000)
     parser.add_argument("--frames", type=int, default=300)
@@ -53,6 +55,30 @@ def main(argv: list[str] | None = None) -> int:
     if args.frames < 1:
         print("--frames 必须大于 0", file=sys.stderr)
         return 2
+    if args.records:
+        try:
+            report = benchmark_file(project_path(args.records))
+            output = write_report(report, project_path(args.output))
+            metrics = report["metrics"]
+            print(f"评估记录：{metrics['row_count']} 行/{metrics['frame_count']} 帧")
+            if metrics["absolute_position_metrics_available"]:
+                print(
+                    f"位置 RMSE/MAE/P95: {metrics['position_rmse_m']:.4f}/"
+                    f"{metrics['position_mae_m']:.4f}/"
+                    f"{metrics['position_p95_m']:.4f} m"
+                )
+            else:
+                print("绝对定位误差不可用：缺少可信参考真值，未输出 RMSE。")
+            if metrics["id_switches"] is not None:
+                print(f"ID 切换：{metrics['id_switches']} 次")
+            mean_recovery = metrics["occlusion_recovery_time_mean_s"]
+            if mean_recovery is not None:
+                print(f"遮挡恢复时间均值：{mean_recovery:.4f} s")
+            print(f"报告：{output}")
+            return 0
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            print(f"离线评估失败：{error}", file=sys.stderr)
+            return 2
     if args.source == "video" and not args.input:
         print("--source video 需要 --input 视频路径", file=sys.stderr)
         return 2

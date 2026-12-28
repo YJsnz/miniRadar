@@ -1,0 +1,71 @@
+# 仅用于确定性离线模拟；不得复制覆盖真实标定文件。
+schema: miniradar.synthetic.v1
+simulated: true
+
+camera:
+  width: 1280
+  height: 720
+  fps: 30.0
+  seed: 2027
+
+intrinsics:
+  schema: miniradar.camera_intrinsics.v1
+  valid: true
+  simulated: true
+  physical_validation_confirmed: false
+  distortion_model: opencv_pinhole_5
+  image_size: [1280, 720]
+  K:
+    - [1000.0, 0.0, 640.0]
+    - [0.0, 1000.0, 360.0]
+    - [0.0, 0.0, 1.0]
+  D: [0.0, 0.0, 0.0, 0.0, 0.0]
+  K_new:
+    - [1000.0, 0.0, 640.0]
+    - [0.0, 1000.0, 360.0]
+    - [0.0, 0.0, 1.0]
+  geometry_id: 4311dbdb1debe26c1d14ffcc4d1b45495ecdf2291ac83725ad37c6cb6e88084c
+
+homography:
+  schema: miniradar.homography.v1
+  valid: true
+  simulated: true
+  H:
+    - [0.011764705882352941, 0.0027807486631016053, -5.336898395721926]
+    - [0.0, -0.008983957219251337, 5.839572192513368]
+    - [0.0, 0.0006951871657754011, 0.5481283422459893]
+  geometry_id: 4311dbdb1debe26c1d14ffcc4d1b45495ecdf2291ac83725ad37c6cb6e88084c
+  image_size: [1280, 720]
+  map_size: [8.0, 8.0]
+  origin: bottom_left
+  correspondences:
+    - image_px: [300.0, 650.0]
+      world_xy_m: [0.0, 0.0]
+    - image_px: [980.0, 650.0]
+      world_xy_m: [8.0, 0.0]
+    - image_px: [850.0, 100.0]
+      world_xy_m: [8.0, 8.0]
+    - image_px: [430.0, 100.0]
+      world_xy_m: [0.0, 8.0]
+  validation_points:
+    - image_px: [403.314917, 546.685083]
+      world_xy_m: [1.0, 1.0]
+    - image_px: [860.824742, 457.216495]
+      world_xy_m: [7.0, 2.0]
+    - image_px: [640.0, 193.902439]
+      world_xy_m: [4.0, 6.0]
+  validation_confirmed: true
+
+detection:
+  simulated: true
+  mode: analytic_ground_truth
+  confidence_threshold: 0.99
+  targets:
+    - ground_truth_id: vehicle_a
+      robot_id: R3
+      start_xy_m: [1.0, 2.0]
+      velocity_mps: [0.8, 0.35]
+    - ground_truth_id: vehicle_b
+      robot_id: R4
+      start_xy_m: [7.0, 6.0]
+      velocity_mps: [-0.6, -0.25]

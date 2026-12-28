@@ -94,6 +94,7 @@ class MindVisionCamera(Camera):
         device_serial: str | None = None,
         timeout_ms: int = 1000,
         require_single: bool = True,
+        analog_gain: int | None = None,
     ) -> None:
         exposure = float(exposure_time_us)
         if not 4 <= exposure <= 32400:
@@ -105,6 +106,16 @@ class MindVisionCamera(Camera):
         self.device_serial = device_serial
         self.timeout_ms = int(timeout_ms)
         self.require_single = require_single
+        if analog_gain is not None:
+            if (
+                isinstance(analog_gain, bool)
+                or not isinstance(analog_gain, (int, float))
+                or not float(analog_gain).is_integer()
+                or analog_gain <= 0
+            ):
+                raise ValueError("analog_gain 必须是正整数或 None")
+            analog_gain = int(analog_gain)
+        self.analog_gain = analog_gain
         self.sdk: Any = None
         self.handle: Any = None
         self.frame_buffer: Any = None
@@ -172,6 +183,22 @@ class MindVisionCamera(Camera):
             self._check_status(
                 self.sdk.CameraSetExposureTime(self.handle, self.exposure_time_us), "设置曝光时间"
             )
+            if self.analog_gain is not None:
+                expose = capability.sExposeDesc
+                minimum = int(expose.uiAnalogGainMin)
+                maximum = int(expose.uiAnalogGainMax)
+                if not minimum <= self.analog_gain <= maximum:
+                    raise MindVisionCameraError(
+                        f"模拟增益 {self.analog_gain} 超出相机允许范围 "
+                        f"[{minimum}, {maximum}]"
+                    )
+                setter = getattr(self.sdk, "CameraSetAnalogGain", None)
+                if not callable(setter):
+                    raise MindVisionSDKUnavailable("当前 mvsdk 缺少 CameraSetAnalogGain")
+                self._check_status(
+                    setter(self.handle, self.analog_gain),
+                    "设置模拟增益",
+                )
 
             width = int(capability.sResolutionRange.iWidthMax)
             height = int(capability.sResolutionRange.iHeightMax)

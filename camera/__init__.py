@@ -9,6 +9,18 @@ from .industrial import (
     MindVisionSDKUnavailable,
     enumerate_mindvision_devices,
 )
+from .synthetic import (
+    DEFAULT_SYNTHETIC_VEHICLES,
+    SYNTHETIC_FPS,
+    SYNTHETIC_GEOMETRY_ID,
+    SYNTHETIC_HEIGHT,
+    SYNTHETIC_SEED,
+    SYNTHETIC_WIDTH,
+    SyntheticCamera,
+    SyntheticVehicle,
+    SyntheticVehicleBox,
+    synthetic_geometry_id,
+)
 
 __all__ = [
     "Camera",
@@ -19,4 +31,14 @@ __all__ = [
     "MindVisionNoCamera",
     "MindVisionSDKUnavailable",
     "enumerate_mindvision_devices",
+    "DEFAULT_SYNTHETIC_VEHICLES",
+    "SYNTHETIC_FPS",
+    "SYNTHETIC_GEOMETRY_ID",
+    "SYNTHETIC_HEIGHT",
+    "SYNTHETIC_SEED",
+    "SYNTHETIC_WIDTH",
+    "SyntheticCamera",
+    "SyntheticVehicle",
+    "SyntheticVehicleBox",
+    "synthetic_geometry_id",
 ]

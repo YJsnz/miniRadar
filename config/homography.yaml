@@ -1,0 +1,98 @@
+schema: miniradar.homography.v1
+valid: false
+simulated: false
+H:
+- - -0.04489930402805937
+  - 0.0003736071099248336
+  - 13.915817910797461
+- - 0.009579399315274564
+  - 0.07321291049175767
+  - -71.74291512376978
+- - 0.00026448869993396534
+  - -0.007850028005561343
+  - 1.0
+geometry_id: raw:1280x1024
+image_size:
+- 1280
+- 1024
+map_size:
+- 8.0
+- 8.0
+origin: bottom_left
+correspondences:
+- image_px:
+  - 329.6
+  - 576.0
+  world_xy_m:
+  - 0.1944407707216965
+  - 7.691182305324364
+- image_px:
+  - 840.0
+  - 545.6
+  world_xy_m:
+  - 7.709004674495496
+  - 7.759808459696728
+- image_px:
+  - 356.8
+  - 923.2
+  world_xy_m:
+  - 0.2859423098848478
+  - 0.11942993957359516
+- image_px:
+  - 1177.6
+  - 798.4
+  world_xy_m:
+  - 7.800506213658648
+  - 0.4053722494584422
+validation_points: []
+validation_confirmed: false
+created_at_utc: '2026-12-27T09:00:03.555481+00:00'
+source_image: data/calibration/map_selector_source.png
+camera_source: mindvision
+camera_metadata:
+  camera_mode: mindvision
+  device:
+    friendly_name: MV-SUA133GC#0
+    serial: 048170110020
+    product_name: MV-SUA133GC
+    driver_version: 1.0.0.0
+    sensor_type: CMOS 1.3M
+    port_type: USB3.0
+  output_format: BGR8
+  mono_sensor: false
+  image_size:
+  - 1280
+  - 1024
+  exposure_us: 29997.505859375
+  analog_gain: 64
+  sdk_version: 2.1.0.36
+  resolution:
+    iIndex: 0
+    uBinSumMode: 0
+    uBinAverageMode: 0
+    uSkipMode: 0
+    uResampleMask: 0
+    iHOffsetFOV: 0
+    iVOffsetFOV: 0
+    iWidthFOV: 1280
+    iHeightFOV: 1024
+    iWidth: 1280
+    iHeight: 1024
+    iWidthZoomHd: 0
+    iHeightZoomHd: 0
+    iWidthZoomSw: 0
+    iHeightZoomSw: 0
+fit_statistics:
+  fit_point_count: 4
+  inlier_indices:
+  - 0
+  - 1
+  - 2
+  - 3
+  fit_residual_mean_m: 4.803018208336809e-07
+  fit_residual_max_m: 1.0283867192483663e-06
+  validation_point_count: 0
+  validation_mean_error_m: null
+  validation_max_error_m: null
+  max_error_m: null
+note: H 已由选择点拟合；尚未完成独立验证确认，valid 保持 false。

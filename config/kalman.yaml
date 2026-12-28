@@ -1,0 +1,19 @@
+# 以下为开发起点，尚未用实机数据整定。
+box:
+  sigma_accel_px_s2: [30.0, 30.0]
+  sigma_size_accel_px_s2: [10.0, 10.0]
+  sigma_measurement_px: [2.0, 2.0]
+  sigma_size_measurement_px: [2.0, 2.0]
+  initial_position_std_px: 10.0
+  initial_size_std_px: 10.0
+  initial_velocity_std_px_s: 80.0
+  initial_size_velocity_std_px_s: 40.0
+  max_predict_s: 1.0
+
+world:
+  sigma_accel_mps2: [2.0, 2.0]
+  sigma_measurement_m: [0.10, 0.10]
+  initial_position_std_m: 0.2
+  initial_velocity_std_mps: 2.0
+  gate_mahalanobis_sq: 9.21
+  max_predict_s: 0.5

@@ -63,9 +63,15 @@ def camera_source(
     exposure_us: int = 11000,
     serial: str | None = None,
     timeout_ms: int = 1000,
+    analog_gain: int | float | None = None,
 ) -> Iterator[MindVisionCamera | SyntheticToolCamera]:
     if source == "mindvision":
-        camera = MindVisionCamera(exposure_us, serial, timeout_ms=timeout_ms)
+        camera = MindVisionCamera(
+            exposure_us,
+            serial,
+            timeout_ms=timeout_ms,
+            analog_gain=analog_gain,
+        )
     elif source == "synthetic":
         camera = SyntheticToolCamera()
     else:

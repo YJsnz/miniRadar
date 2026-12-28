@@ -1,0 +1,4 @@
+source: synthetic
+headless: false
+record: true
+queue_size: 2

@@ -1,0 +1,10 @@
+source: industrial
+device_index: null
+serial: "048170110020"
+width: 1280
+height: 1024
+fps: 30.0
+exposure_us: 30000
+gain: 160
+timeout_ms: 1000
+video: null

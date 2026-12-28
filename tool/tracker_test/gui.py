@@ -23,6 +23,10 @@ def draw_tracks(frame: np.ndarray, tracks: list[dict], frame_id: int) -> np.ndar
         label = f"track={item.get('track_id', '?')} robot={item.get('robot_id', '?')}"
         if item.get("missed_time_s") not in (None, ""):
             label += f" lost={float(item['missed_time_s']):.2f}s"
+        if item.get("lifecycle"):
+            label += f" {item['lifecycle']}"
+        if _as_bool(item.get("occluded", False)):
+            label += " OCC"
         if item.get("association_cost") not in (None, ""):
             label += f" cost={float(item['association_cost']):.3f}"
         cv2.putText(output, label, (x1, max(18, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX,

@@ -65,16 +65,68 @@ MiniRadar 是面向新生的视觉定位项目：从固定相机画面中检测�
 
 ## 地图和坐标约定
 
-- 地图底图：[`assets/maps/field.png`](assets/maps/field.png)，来自用户提供的科技网格图片，保持原图；图片为 1254×1254 像素，场地按横纵各 8 格解释。
+- 地图底图：[`assets/maps/field.png`](assets/maps/field.png)，基于用户提供的科技网格图片生成，已去除中央品牌文字并保持连续网格；图片为 1254×1254 像素，场地按横纵各 8 格解释。
 - 场地物理尺寸：`8.0 m × 8.0 m`；每个大格对应 `1 m × 1 m`。
 - 地图参数：[`config/map.yaml`](config/map.yaml)。屏幕像素仅用于绘制，计算和日志里的位置、速度必须使用米和米/秒。
 - 相机到地图的映射由学生使用地图选点工具采集图像点与地图点，拟合并验证单应性。必须使用独立验证点检查误差；相机挪动或图像几何变化后重新标定。
 
 ## 已有内容与待完成边界
 
-目前已准备好：工程目录、12 个独立工具及命令行入口、工具共用代码、迈德威视 `MV-SUA133GC-T` 相机 SDK 封装、两份模型权重、地图图片，以及模型和地图的基础 YAML 参数。相机工具直接使用项目的 MindVision 相机适配，不连接其他品牌相机。
+目前已准备好：工程目录、12 个独立工具及命令行入口、工具共用代码、迈德威视 `MV-SUA133GC-T` 相机 SDK 封装、两份模型权重、地图图片，以及全部基础 YAML 配置模板。相机工具直接使用项目的 MindVision 相机适配，不连接其他品牌相机。
 
-主体算法模块目前按目录和文件占位，**还没有完整主程序或检测/跟踪/定位/滤波实现**。工具可用于开发和验证相应阶段，但在主体接口接通前，检测器测试不能完成真实模型推理；没有连接相机时，无法完成真实相机取流、曝光验证和实机场地精度验收。不要把工具界面可打开或权重文件存在当成端到端功能已完成。
+阶段 A 的工程基础设施已经接通：`core/types.py` 定义统一数据接口，`core/config.py` 完成安全 YAML 加载、严格字段校验、项目路径解析和 `geometry_id` 一致性检查；`camera/synthetic.py` 提供不使用系统时钟的确定性模拟输入；`main.py` 与 `run.sh` 可以运行无相机、无模型权重的 headless 采集与封包链路。真实内参和单应性模板均保持 `valid: false`，合成几何只保存在带 `simulated: true` 标记的独立 `config/synthetic.yaml` 中。
+
+相机与标定定位模块也已接通：`localization/` 统一实现全图去畸变、单应性拟合与独立点验证、车辆框底边中心落地点提取、像素到世界米制转换、场地边界检查和地图像素坐标转换；去畸变、单应性与地图选点工具复用这些主体实现。真实内参和单应性仍需先在实机完成标定与确认，模板不会把单位矩阵冒充有效标定。
+
+双层检测模块也已接通：`detector/yolov5.py` 自包含加载两份旧式 YOLOv5 `.pt` checkpoint，完成 letterbox、CPU/GPU 推理与类别感知 NMS；`vehicle.py`、`armor.py` 和 `detector.py` 完成车辆检测、车辆 ROI 裁剪、装甲板身份识别及全图坐标恢复。`detector/synthetic.py` 只生成显式模拟真值，不读取真实权重，也不会与真实模型路径混用。
+
+多目标跟踪与身份管理也已接通：`tracking/` 实现 8 维 Box Kalman、IoU 代价门控、SciPy 匈牙利分配、跨帧身份证据积累和重复身份抑制；`management/` 实现 tentative/confirmed/lost/deleted 生命周期、轨迹容器和遮挡预测管理。`track_id` 与 `robot_id` 分别管理，不能用跟踪编号冒充装甲板身份。
+
+世界坐标状态估计也已接通：`estimation/world_kalman.py` 实现规范要求的 4 维 `[X,Y,Vx,Vy]` 卡尔曼、Joseph 协方差更新和马氏距离门控；`estimation/estimator.py` 处理遮挡仅预测、预测超时、丢失恢复重初始化和按 `track_id` 清理。`kalman_debug` 已改为直接调用该主体实现并输出估计、增益、协方差及创新诊断。
+
+可视化、记录与评估也已接通：`visualization/` 提供相机叠加、地图目标/轨迹/速度箭头、状态面板以及只消费最新快照的 GUI 循环；`evaluation/` 原子记录原始测量、估计/预测状态、耗时、配置版本和真值来源，并计算 RMSE、MAE、P95、静止抖动、ID 切换及遮挡恢复时间。没有可信真值来源时，绝对定位误差保持 `null` 并给出不可用原因。`main.py` 的 non-headless 模式已串起完整 synthetic 在线链路；industrial 输入可显示实机检测、跟踪和地图，并在真实标定有效后自动启用定位与世界估计。采集、推理和 GUI 通过两个有界最新项队列解耦。
+
+实机相机-地图选点工具也已与车辆检测/跟踪合并：同一窗口中左侧为地图、右侧为实时相机，后台真实 YOLOv5 检测与多目标跟踪持续运行。每次启动都从 0 点重新选点，不自动载入旧 H；本次满 4 对并计算 H 后，真实车辆框底边中心立即转换到地图并显示位置、速度与轨迹。保存的原始像素 H 可在后续 `--source industrial` 运行中启用 `raw_homography_realtime`。
+
+`--headless` 默认仍保留阶段 A 的确定性采集/封包链路以兼容回归；追加 `--full-pipeline` 可在无窗口模式运行完整 synthetic 链路并生成评估。
+
+当前基础链路可直接运行：
+
+```bash
+# 300 帧确定性 headless 模拟，默认写入 data/results/foundation_synthetic_frames.jsonl
+./run.sh --source synthetic --headless --frames 300
+
+# 只输出用于脚本比对的确定性 JSON 摘要，不写逐帧记录
+./run.sh --source synthetic --headless --frames 300 --no-record --json
+
+# 完整 synthetic 链路（GUI；采集/推理/GUI 异步解耦）
+./run.sh --source synthetic --frames 300
+
+# USB 工业相机实时画面；未完成真实标定时只显示检测/跟踪与标定状态
+./run.sh --source industrial
+
+# 无窗口完整链路并记录/评估
+./run.sh --source synthetic --headless --full-pipeline --frames 300 \
+  --record-output data/results/trace_synthetic.jsonl
+
+# 对轨迹 JSONL 生成离线评估报告
+PYTHON=.venv/bin/python ./tool/benchmark.sh \
+  --records data/results/trace_synthetic.jsonl \
+  --output data/results/evaluation.json
+
+# 运行基础设施与模拟链路测试
+.venv/bin/python -m pytest -q
+
+# 真实双层 YOLOv5 推理（相机输入；离线可改用 --image 或 --video）
+PYTHON=.venv/bin/python ./tool/detector_test.sh --camera --max-frames 1 --headless
+```
+
+依赖按用途分为基础、推理、GUI 和开发四组：`pyproject.toml` 的 `dependencies` 是基础组，`inference`、`gui`、`dev` 是可选组；`requirements.txt` 用同名注释分组列出与本项目 CPU 开发环境对应的固定版本。
+
+GPU 环境使用 [`requirements-gpu.txt`](requirements-gpu.txt) 中的 CUDA 12.8
+PyTorch/TorchVision。需先安装 NVIDIA 官方驱动并重启，然后运行
+`./install_gpu_env.sh`；配置 `device: auto` 会自动优先 `cuda:0`。详细步骤见
+[`docs/deployment.md`](docs/deployment.md)。
 
 ## 工具
 
@@ -86,7 +138,7 @@ MiniRadar 是面向新生的视觉定位项目：从固定相机画面中检测�
 | `tool/camera_intrinsics.sh` | 棋盘格采集与相机内参标定 |
 | `tool/camera_undistort.sh` | 检查去畸变结果 |
 | `tool/map_generator.sh` | 生成或调整场地图 |
-| `tool/map_point_selector.sh` | 选取相机图像与地图的对应点 |
+| `tool/map_point_selector.sh` | 实时相机/地图选点、计算 H，并同屏检测和定位车辆 |
 | `tool/homography_test.sh` | 检查单应性映射和独立点误差 |
 | `tool/detector_test.sh` | 图片、视频或 MindVision 输入上的双层检测调试 |
 | `tool/tracker_test.sh` | 多目标关联与生命周期调试 |
